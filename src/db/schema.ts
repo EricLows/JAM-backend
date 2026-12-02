@@ -160,6 +160,7 @@ export const jaimePhotoTable = pgTable("jaimePhoto", {
 export const jaimeVideoTable = pgTable("jaimeVideo", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   name: text().notNull(),
+  thumbLink: text().notNull(),
   link: text().notNull(),
 });
 

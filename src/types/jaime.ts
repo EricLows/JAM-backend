@@ -7,4 +7,5 @@ export type JaimeVideo = {
     id: number;
     name: string;
     link: string;
+    thumbLink: string;
 }

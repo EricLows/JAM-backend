@@ -23,6 +23,13 @@ export const JaimeValidator = {
         (file) => ["video/mp4"].includes(file.type),
         "Insira um arquivo de vídeo",
       ),
+    thumbPhoto: z
+      .instanceof(File, { message: "Insira uma foto de thumb" })
+      .refine((file) => file.size <= MAX_FILE_SIZE, "Tamanho máximo de 20MB")
+      .refine(
+        (file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+        "Insira um arquivo de imagem",
+      ),
   }),
 
   getJaimePhotos: z.object({}),

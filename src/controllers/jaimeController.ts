@@ -55,10 +55,23 @@ class JaimeController {
         );
       }
 
+      const thumbPhoto = formData.get("thumbPhoto") as File;
+
+      if (!thumbPhoto) {
+        return c.json(
+          new JamResponse({
+            field: "thumbPhoto",
+            message: "Insira uma foto de thumb do vídeo",
+          }),
+          401,
+        );
+      }
+
       process.env.DB_CONNECTION = c.env.HYPERDRIVE?.connectionString;
       const response = await JaimeService.postJaimeVideo({
         name,
         jaimeVideo,
+        thumbPhoto,
       });
 
       return c.json({ id: response }, 201);

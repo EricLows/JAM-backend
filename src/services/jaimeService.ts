@@ -45,9 +45,15 @@ const JaimeService = {
   /*
    * Guarda um video do Jaime
    */
-  async postJaimeVideo({ name, jaimeVideo }: { name: string, jaimeVideo: File }): Promise<number> {
+  async postJaimeVideo({ name, jaimeVideo, thumbPhoto }: { name: string, jaimeVideo: File, thumbPhoto: File }): Promise<number> {
     try {
       JamLog("Subindo imagem 'jaimeVideo'");
+
+      const thumbPhotoStorage: FileStorage = await uploadFile(
+        "jaime-thumb-photo",
+        thumbPhoto,
+        `Thumb.jpg`,
+      );
 
       const jaimeVideoStorage: FileStorage = await uploadFile(
         "jaime-video",
@@ -64,6 +70,7 @@ const JaimeService = {
           .values({
               name,
               link: jaimeVideoStorage.key,
+              thumbLink: thumbPhotoStorage.key,
             })
           .returning()
           .prepare("create_jaime_video")
@@ -124,6 +131,7 @@ const JaimeService = {
         id: jaimeVideo.id,
         name: jaimeVideo.name,
         link: getFileUrl(jaimeVideo.link),
+        thumbLink: getFileUrl(jaimeVideo.thumbLink),
       }),
     );
   },
