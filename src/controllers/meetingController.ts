@@ -118,6 +118,26 @@ class MeetingController {
       throw e;
     }
   }
+
+  /*
+   * Delete um determinado encontro
+   */
+  async deleteMeeting(c: Context): Promise<Response> {
+    try {
+      const { id } = c.req.param();
+
+      process.env.DB_CONNECTION = c.env.HYPERDRIVE?.connectionString;
+      const success = await MeetingService.deleteMeeting(Number(id));
+
+      if (!success) {
+        return c.json("", 404);
+      }
+
+      return c.body(null, 204);
+    } catch (e) {
+      throw e;
+    }
+  }
 }
 
 export { MeetingController };

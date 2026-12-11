@@ -72,4 +72,12 @@ export const MeetingValidator = {
       }),
     }),
   }),
+
+  deleteMeeting: z.object({
+    params: z.strictObject({
+      id: z.coerce.number({
+        errorMap: zodErrorMap,
+      }),
+    }),
+  }),
 };

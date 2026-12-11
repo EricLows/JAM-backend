@@ -1,10 +1,10 @@
 import { meetingTable, photoTable, tagToMeeting } from "@/db/schema";
 import { Meeting, MeetingSimple } from "@/types/meeting";
-import { ReqFile } from "@/types/file";
 import { deleteFile, FileStorage, getFileUrl, uploadFile } from "@/lib/storage";
 import { createDb } from "../db/db";
-import { EmptyFilter } from "drizzle-orm";
+import { EmptyFilter, eq } from "drizzle-orm";
 import { JamLog } from "../lib/error";
+import { GalleryService } from "./galleryService";
 
 const MeetingService = {
   /*
@@ -285,6 +285,64 @@ const MeetingService = {
       tags: meeting.tags,
       likes: meeting.likes ?? 0,
     };
+  },
+
+  /*
+   * Delete um meeting
+   */
+  async deleteMeeting(id: number): Promise<boolean> {
+    try {
+      const [db, client] = createDb(process.env.DB_CONNECTION, true);
+      const meeting = await db.query.meetingTable
+        .findFirst({
+          columns: {
+            coverPhoto: true,
+            pdf: true,
+          },
+          with: {
+            photos: {
+              columns: {
+                id: true,
+                link: true,
+              },
+              with: {
+                tags: true,
+              },
+            },
+            tags: true,
+          },
+          where: {
+            id,
+          },
+        })
+        .prepare("get_meeting_for_delete")
+        .execute();
+
+      if (!meeting) {
+        return false;
+      }
+
+      await deleteFile(meeting.coverPhoto);
+      if (meeting.pdf) {
+        await deleteFile(meeting.pdf);
+      }
+
+      if (meeting.photos.length) {
+        await Promise.all(
+          meeting.photos.map((photo) => GalleryService.deletePhoto(photo.id)),
+        );
+      }
+
+      await db.transaction(async (tx) => {
+        await tx.delete(tagToMeeting).where(eq(tagToMeeting.meetingId, id));
+        await tx.delete(meetingTable).where(eq(meetingTable.id, id));
+      });
+
+      await client.close();
+      return true;
+    } catch (e) {
+      throw e;
+    }
   },
 };
 

@@ -1,7 +1,8 @@
 import { Photo } from "@/types/photo";
-import { getFileUrl } from "@/lib/storage";
+import { deleteFile, getFileUrl } from "@/lib/storage";
 import { createDb } from "../db/db";
-import { EmptyFilter } from "drizzle-orm";
+import { EmptyFilter, eq } from "drizzle-orm";
+import { photoTable, tagToPhoto } from "../db/schema";
 
 const GalleryService = {
   /*
@@ -54,6 +55,46 @@ const GalleryService = {
         tags: photo.tags,
       }),
     );
+  },
+
+  /*
+   * Delete uma foto
+   */
+  async deletePhoto(id: number): Promise<boolean> {
+    try {
+      const [db, client] = createDb(process.env.DB_CONNECTION, true);
+      const photo = await db.query.photoTable
+        .findFirst({
+          columns: {
+            id: true,
+            link: true,
+          },
+          with: {
+            tags: true,
+          },
+          where: {
+            id,
+          },
+        })
+        .prepare("get_photo_for_delete")
+        .execute();
+
+      if (!photo) {
+        return false;
+      }
+
+      await deleteFile(photo.link);
+
+      await db.transaction(async (tx) => {
+        await tx.delete(tagToPhoto).where(eq(tagToPhoto.photoId, id));
+        await tx.delete(photoTable).where(eq(photoTable.id, id));
+      });
+
+      await client.close();
+      return true;
+    } catch (e) {
+      throw e;
+    }
   },
 };
 

@@ -19,4 +19,12 @@ export const GalleryValidator = {
         .default(50),
     }),
   }),
+
+  deletePhoto: z.object({
+    params: z.strictObject({
+      id: z.coerce.number({
+        errorMap: zodErrorMap,
+      }),
+    }),
+  }),
 };
