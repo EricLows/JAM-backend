@@ -42,6 +42,21 @@ export const MeetingValidator = {
           ),
       )
       .optional(),
+    videos: z
+      .array(
+        z
+          .instanceof(File)
+          .refine(
+            (file) => file.size <= MAX_FILE_SIZE,
+            "Tamanho máximo de 20MB",
+          )
+          .refine(
+            (file) =>
+              ["video/webm", "video/mp4", "video/ogg"].includes(file.type),
+            "Insira um arquivo de video",
+          ),
+      )
+      .optional(),
   }),
 
   getMeetings: z.object({

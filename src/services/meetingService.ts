@@ -1,4 +1,11 @@
-import { meetingTable, photoTable, tagToMeeting } from "@/db/schema";
+import {
+  meetingTable,
+  photoTable,
+  tagToMeeting,
+  tagToPhoto,
+  tagToVideo,
+  videoTable,
+} from "@/db/schema";
 import { Meeting, MeetingSimple } from "@/types/meeting";
 import { deleteFile, FileStorage, getFileUrl, uploadFile } from "@/lib/storage";
 import { createDb } from "../db/db";
@@ -18,6 +25,7 @@ const MeetingService = {
     pdf,
     coverPhoto,
     photos,
+    videos,
     tags,
   }: {
     date: Date;
@@ -27,6 +35,7 @@ const MeetingService = {
     pdf: File | undefined;
     coverPhoto: File;
     photos: File[];
+    videos: File[];
     tags: number[];
   }): Promise<number> {
     const filesKeys: string[] = [];
@@ -34,6 +43,7 @@ const MeetingService = {
     try {
       let pdfStorage: FileStorage | undefined;
       const photosStorage: FileStorage[] = [];
+      const videosStorage: FileStorage[] = [];
 
       JamLog("Subindo imagem 'coverPhoto'");
 
@@ -64,6 +74,18 @@ const MeetingService = {
         filesKeys.push(photoStorage.key);
       }
       JamLog("Fotos postadas");
+
+      JamLog("Subindo videos'");
+      for (const [index, photo] of videos.entries()) {
+        const videoStorage = await uploadFile(
+          "videos",
+          photo,
+          `${title} - video ${index}.webm`,
+        );
+        videosStorage.push(videoStorage);
+        filesKeys.push(videoStorage.key);
+      }
+      JamLog("Videos postados");
 
       const [db, client] = createDb(process.env.DB_CONNECTION, true);
       const result = await db.transaction(async (tx) => {
@@ -105,7 +127,7 @@ const MeetingService = {
         if (photosStorage.length > 0) {
           JamLog("Inserindo fotos no banco de dados");
 
-          await tx
+          const photosIds = await tx
             .insert(photoTable)
             .values(
               photosStorage.map((photo) => ({
@@ -115,10 +137,78 @@ const MeetingService = {
                 link: photo.key,
               })),
             )
+            .returning({ id: photoTable.id })
             .prepare("create_meeting_photos")
             .execute();
+          console.log("Temos isso aqui de Photos IDs");
+          console.dir(photosIds);
+          if (tags.length > 0) {
+            JamLog("Criando tags de fotos");
+            const photoTags: {
+              photoId: number;
+              tagId: number;
+            }[] = [];
 
+            for (const photo of photosIds) {
+              for (const tag of tags) {
+                photoTags.push({
+                  photoId: photo.id,
+                  tagId: tag,
+                });
+              }
+            }
+
+            await tx
+              .insert(tagToPhoto)
+              .values(photoTags)
+              .prepare("create_meeting_photos_tags")
+              .execute();
+            JamLog("Tags criadas");
+          }
           JamLog("Fotos inseridas");
+        }
+
+        if (videosStorage.length > 0) {
+          JamLog("Inserindo vídeos no banco de dados");
+
+          const videosIds: { id: number }[] = await tx
+            .insert(videoTable)
+            .values(
+              videosStorage.map((video) => ({
+                meetingId: meeting.id,
+                name: video.fileName,
+                date,
+                link: video.key,
+              })),
+            )
+            .returning({ id: videoTable.id })
+            .prepare("create_meeting_videos")
+            .execute();
+          if (tags.length > 0) {
+            JamLog("Criando tags de fotos");
+            const videoTags: {
+              videoId: number;
+              tagId: number;
+            }[] = [];
+
+            for (const video of videosIds) {
+              for (const tag of tags) {
+                videoTags.push({
+                  videoId: video.id,
+                  tagId: tag,
+                });
+              }
+            }
+
+            await tx
+              .insert(tagToVideo)
+              .values(videoTags)
+              .prepare("create_meeting_videos_tags")
+              .execute();
+            JamLog("Tags criadas");
+          }
+
+          JamLog("Vídeos inseridos");
         }
 
         return meeting;
@@ -163,6 +253,14 @@ const MeetingService = {
         },
         with: {
           photos: {
+            columns: {
+              id: true,
+            },
+            with: {
+              tags: true,
+            },
+          },
+          videos: {
             columns: {
               id: true,
             },
@@ -223,6 +321,7 @@ const MeetingService = {
         date: meeting.date,
         pdf: meeting.pdf ? true : false,
         photos: meeting.photos.length,
+        videos: meeting.videos.length,
         tags: meeting.tags,
       }),
     );
@@ -247,6 +346,17 @@ const MeetingService = {
         },
         with: {
           photos: {
+            columns: {
+              id: true,
+              link: true,
+              name: true,
+              date: true,
+            },
+            with: {
+              tags: true,
+            },
+          },
+          videos: {
             columns: {
               id: true,
               link: true,
@@ -282,6 +392,11 @@ const MeetingService = {
         date: photo.date ?? new Date(),
         link: getFileUrl(photo.link),
       })),
+      videos: meeting.videos.map((video) => ({
+        ...video,
+        date: video.date ?? new Date(),
+        link: getFileUrl(video.link),
+      })),
       tags: meeting.tags,
       likes: meeting.likes ?? 0,
     };
@@ -301,6 +416,15 @@ const MeetingService = {
           },
           with: {
             photos: {
+              columns: {
+                id: true,
+                link: true,
+              },
+              with: {
+                tags: true,
+              },
+            },
+            videos: {
               columns: {
                 id: true,
                 link: true,
@@ -330,6 +454,12 @@ const MeetingService = {
       if (meeting.photos.length) {
         await Promise.all(
           meeting.photos.map((photo) => GalleryService.deletePhoto(photo.id)),
+        );
+      }
+
+      if (meeting.videos.length) {
+        await Promise.all(
+          meeting.videos.map((video) => GalleryService.deleteVideo(video.id)),
         );
       }
 

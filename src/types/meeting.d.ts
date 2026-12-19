@@ -1,4 +1,5 @@
 import { type Photo } from './photo';
+import { type Videohoto } from './video';
 
 export type MeetingSimple = {
   id: number,
@@ -9,6 +10,7 @@ export type MeetingSimple = {
   date: Date | null,
   pdf: boolean,
   photos: number,
+  videos: number,
   tags: {
     id: number,
     name: string,
@@ -25,6 +27,7 @@ export type Meeting = {
   pdf: string | null,
   likes: number,
   photos: Photo[],
+  videos: Video[],
   tags: {
     id: number,
     name: string,

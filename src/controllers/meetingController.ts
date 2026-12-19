@@ -23,6 +23,7 @@ class MeetingController {
       const coverPhoto = formData.get("coverPhoto") as File;
 
       const photos: File[] = [];
+      const videos: File[] = [];
       let pdf: File | undefined;
 
       for (const [key, value] of formData.entries()) {
@@ -30,6 +31,11 @@ class MeetingController {
           case "photos[]":
           case "photos":
             photos.push(value as File);
+            break;
+
+          case "videos[]":
+          case "videos":
+            videos.push(value as File);
             break;
 
           case "pdf":
@@ -57,6 +63,7 @@ class MeetingController {
         pdf,
         coverPhoto,
         photos,
+        videos,
         tags,
       });
 

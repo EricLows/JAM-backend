@@ -103,6 +103,18 @@ export const photoTable = pgTable("photo", {
 });
 
 /*
+ * Video
+ */
+
+export const videoTable = pgTable("video", {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull(),
+  date: date({ mode: "date" }),
+  link: text().notNull(),
+  meetingId: integer().references(() => meetingTable.id),
+});
+
+/*
  * Tag de Encontro
  */
 export const tagTable = pgTable("tag", {
@@ -144,6 +156,23 @@ export const tagToPhoto = pgTable(
   ],
 );
 
+export const tagToVideo = pgTable(
+  "tagToVideo",
+  {
+    videoId: integer()
+      .notNull()
+      .references(() => videoTable.id),
+    tagId: integer()
+      .notNull()
+      .references(() => tagTable.id),
+  },
+  (t) => [
+    primaryKey({
+      columns: [t.videoId, t.tagId],
+    }),
+  ],
+);
+
 /*
  * Foto do Jaime
  */
@@ -168,7 +197,7 @@ export const jaimeVideoTable = pgTable("jaimeVideo", {
  * Relações
  */
 export const relations = defineRelations(
-  { meetingTable, photoTable, tagTable, tagToMeeting, tagToPhoto, jaimePhotoTable, jaimeVideoTable },
+  { meetingTable, photoTable, videoTable, tagTable, tagToMeeting, tagToPhoto, tagToVideo, jaimePhotoTable, jaimeVideoTable },
   (r) => ({
     photoTable: {
       meeting: r.one.meetingTable({
@@ -180,8 +209,19 @@ export const relations = defineRelations(
         to: r.tagTable.id.through(r.tagToPhoto.tagId),
       }),
     },
+    videoTable: {
+      meeting: r.one.meetingTable({
+        from: r.videoTable.meetingId,
+        to: r.meetingTable.id,
+      }),
+      tags: r.many.tagTable({
+        from: r.videoTable.id.through(r.tagToVideo.videoId),
+        to: r.tagTable.id.through(r.tagToVideo.tagId),
+      }),
+    },
     meetingTable: {
       photos: r.many.photoTable(),
+      videos: r.many.videoTable(),
       tags: r.many.tagTable({
         from: r.meetingTable.id.through(r.tagToMeeting.meetingId),
         to: r.tagTable.id.through(r.tagToMeeting.tagId),
@@ -190,6 +230,7 @@ export const relations = defineRelations(
     tagTable: {
       meetings: r.many.meetingTable(),
       photo: r.many.photoTable(),
+      video: r.many.videoTable(),
     },
   }),
 );

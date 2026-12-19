@@ -2,7 +2,7 @@ import { Photo } from "@/types/photo";
 import { deleteFile, getFileUrl } from "@/lib/storage";
 import { createDb } from "../db/db";
 import { EmptyFilter, eq } from "drizzle-orm";
-import { photoTable, tagToPhoto } from "../db/schema";
+import { photoTable, tagToPhoto, tagToVideo, videoTable } from "../db/schema";
 
 const GalleryService = {
   /*
@@ -88,6 +88,46 @@ const GalleryService = {
       await db.transaction(async (tx) => {
         await tx.delete(tagToPhoto).where(eq(tagToPhoto.photoId, id));
         await tx.delete(photoTable).where(eq(photoTable.id, id));
+      });
+
+      await client.close();
+      return true;
+    } catch (e) {
+      throw e;
+    }
+  },
+
+  /*
+   * Delete um video
+   */
+  async deleteVideo(id: number): Promise<boolean> {
+    try {
+      const [db, client] = createDb(process.env.DB_CONNECTION, true);
+      const video = await db.query.videoTable
+        .findFirst({
+          columns: {
+            id: true,
+            link: true,
+          },
+          with: {
+            tags: true,
+          },
+          where: {
+            id,
+          },
+        })
+        .prepare("get_video_for_delete")
+        .execute();
+
+      if (!video) {
+        return false;
+      }
+
+      await deleteFile(video.link);
+
+      await db.transaction(async (tx) => {
+        await tx.delete(tagToVideo).where(eq(tagToVideo.videoId, id));
+        await tx.delete(videoTable).where(eq(videoTable.id, id));
       });
 
       await client.close();
