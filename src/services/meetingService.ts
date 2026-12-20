@@ -297,8 +297,10 @@ const MeetingService = {
               }
             : EmptyFilter,
         },
+        /*
         limit: pageSize,
         offset: (page - 1) * pageSize,
+        */
         orderBy: {
           date: "desc",
         },
